@@ -151,6 +151,50 @@ config ITRACE_COND
   string "Only trace instructions when the condition is true"
   default "true"
 
+config MTRACE
+  depends on TRACE && TARGET_NATIVE_ELF
+  bool "Enable memory tracer"
+  default y
+  help
+    Log every paddr_read/paddr_write transaction to the NEMU log.
+    Useful for debugging pmem accesses (PA2.4).
+
+config MTRACE_COND
+  depends on MTRACE
+  string "Only emit mtrace records when the C expression is true"
+  default "1"
+  help
+    A boolean C expression evaluated at every memory access. The
+    identifiers addr, len, is_write and data are in scope, plus the
+    NEMU globals such as cpu.pc. Use it to scope the trace to a
+    window such as "(addr >= 0x80000000 && addr < 0x80100000)".
+
+config FTRACE
+  depends on TRACE && TARGET_NATIVE_ELF && ISA_riscv
+  bool "Enable function call tracer"
+  default y
+  help
+    Recognise RISC-V jal / jalr as function call or return events
+    and log the symbol of the callee using the ELF passed via --elf.
+
+config FTRACE_COND
+  depends on FTRACE
+  string "Only emit ftrace records when the C expression is true"
+  default "1"
+
+config DTRACE
+  depends on TRACE && TARGET_NATIVE_ELF && DEVICE
+  bool "Enable device (MMIO/port-IO) tracer"
+  default y
+  help
+    Log every IOMap callback invocation (device name + offset + data).
+    Use this to debug MMIO interactions when porting AM IOE.
+
+config DTRACE_COND
+  depends on DTRACE
+  string "Only emit dtrace records when the C expression is true"
+  default "1"
+
 
 config WATCHPOINT
   bool "Enable watchpoints in sdb"

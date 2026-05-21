@@ -17,6 +17,7 @@
 #include <memory/paddr.h>
 #include <device/mmio.h>
 #include <isa.h>
+#include <utils.h>
 
 #if   defined(CONFIG_PMEM_MALLOC)
 static uint8_t *pmem = NULL;
@@ -26,6 +27,18 @@ static uint8_t pmem[CONFIG_MSIZE] PG_ALIGN = {};
 
 uint8_t* guest_to_host(paddr_t paddr) { return pmem + paddr - CONFIG_MBASE; }
 paddr_t host_to_guest(uint8_t *haddr) { return haddr - pmem + CONFIG_MBASE; }
+
+#ifdef CONFIG_MTRACE
+// Emit "mtrace: [R/W] addr=0x... len=N data=0x..." to the trace log.
+// CONFIG_MTRACE_COND is a free-form C expression with addr/len/is_write/data
+// in scope so heavy traces can be scoped without recompiling.
+static void mtrace_print(bool is_write, paddr_t addr, int len, word_t data) {
+  (void)is_write; (void)addr; (void)len; (void)data;  // may be unused by cond
+  if (!(CONFIG_MTRACE_COND)) return;
+  log_write("mtrace: [%c] addr=" FMT_PADDR " len=%d data=" FMT_WORD "\n",
+      is_write ? 'W' : 'R', addr, len, data);
+}
+#endif
 
 static word_t pmem_read(paddr_t addr, int len) {
   word_t ret = host_read(guest_to_host(addr), len);
@@ -51,13 +64,24 @@ void init_mem() {
 }
 
 word_t paddr_read(paddr_t addr, int len) {
-  if (likely(in_pmem(addr))) return pmem_read(addr, len);
-  IFDEF(CONFIG_DEVICE, return mmio_read(addr, len));
+  word_t ret = 0;
+  if (likely(in_pmem(addr))) {
+    ret = pmem_read(addr, len);
+    IFDEF(CONFIG_MTRACE, mtrace_print(false, addr, len, ret));
+    return ret;
+  }
+#ifdef CONFIG_DEVICE
+  ret = mmio_read(addr, len);
+  IFDEF(CONFIG_MTRACE, mtrace_print(false, addr, len, ret));
+  return ret;
+#else
   out_of_bound(addr);
   return 0;
+#endif
 }
 
 void paddr_write(paddr_t addr, int len, word_t data) {
+  IFDEF(CONFIG_MTRACE, mtrace_print(true, addr, len, data));
   if (likely(in_pmem(addr))) { pmem_write(addr, len, data); return; }
   IFDEF(CONFIG_DEVICE, mmio_write(addr, len, data); return);
   out_of_bound(addr);

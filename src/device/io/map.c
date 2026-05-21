@@ -17,8 +17,22 @@
 #include <memory/host.h>
 #include <memory/vaddr.h>
 #include <device/map.h>
+#include <utils.h>
 
 #define IO_SPACE_MAX (32 * 1024 * 1024)
+
+#ifdef CONFIG_DTRACE
+// Per-device IO trace. CONFIG_DTRACE_COND is a free-form C expression with
+// name/is_write/addr/len/data in scope so a noisy device (e.g. RTC polled
+// every device_update) can be filtered without recompiling.
+static void dtrace_print(const char *name, bool is_write,
+    paddr_t addr, int len, word_t data) {
+  (void)name; (void)is_write; (void)addr; (void)len; (void)data;
+  if (!(CONFIG_DTRACE_COND)) return;
+  log_write("dtrace: %-12s [%c] addr=" FMT_PADDR " len=%d data=" FMT_WORD "\n",
+      name ? name : "<noname>", is_write ? 'W' : 'R', addr, len, data);
+}
+#endif
 
 static uint8_t *io_space = NULL;
 static uint8_t *p_space = NULL;
@@ -58,6 +72,7 @@ word_t map_read(paddr_t addr, int len, IOMap *map) {
   paddr_t offset = addr - map->low;
   invoke_callback(map->callback, offset, len, false); // prepare data to read
   word_t ret = host_read(map->space + offset, len);
+  IFDEF(CONFIG_DTRACE, dtrace_print(map->name, false, addr, len, ret));
   return ret;
 }
 
@@ -67,4 +82,5 @@ void map_write(paddr_t addr, int len, word_t data, IOMap *map) {
   paddr_t offset = addr - map->low;
   host_write(map->space + offset, len, data);
   invoke_callback(map->callback, offset, len, true);
+  IFDEF(CONFIG_DTRACE, dtrace_print(map->name, true, addr, len, data));
 }
