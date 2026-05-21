@@ -24,8 +24,36 @@ const char *regs[] = {
 };
 
 void isa_reg_display() {
+  int n = ARRLEN(regs);
+  printf("%-4s " FMT_WORD "\n", "pc", cpu.pc);
+  for (int i = 0; i < n; i++) {
+    printf("%-4s " FMT_WORD "\n", regs[i], gpr(i));
+  }
 }
 
 word_t isa_reg_str2val(const char *s, bool *success) {
+  if (success != NULL) *success = false;
+  if (s == NULL) return 0;
+  /* Accept "pc" as a convenience even though it's not in `regs`. */
+  if (strcmp(s, "pc") == 0) {
+    if (success != NULL) *success = true;
+    return cpu.pc;
+  }
+  int n = ARRLEN(regs);
+  for (int i = 0; i < n; i++) {
+    if (strcmp(s, regs[i]) == 0) {
+      if (success != NULL) *success = true;
+      return gpr(i);
+    }
+  }
+  /* Also accept generic x0..x31 names, since users sometimes use them. */
+  if (s[0] == 'x') {
+    char *endp = NULL;
+    long idx = strtol(s + 1, &endp, 10);
+    if (endp != s + 1 && *endp == '\0' && idx >= 0 && idx < n) {
+      if (success != NULL) *success = true;
+      return gpr((int)idx);
+    }
+  }
   return 0;
 }

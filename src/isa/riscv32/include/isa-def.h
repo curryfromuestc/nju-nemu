@@ -21,6 +21,12 @@
 typedef struct {
   word_t gpr[MUXDEF(CONFIG_RVE, 16, 32)];
   vaddr_t pc;
+  // Zicsr M-mode CSRs. Indices are spec-fixed and looked up by csr_slot()
+  // in inst.c — keep the names in sync with that switch.
+  word_t mstatus;
+  word_t mtvec;
+  word_t mepc;
+  word_t mcause;
 } MUXDEF(CONFIG_RV64, riscv64_CPU_state, riscv32_CPU_state);
 
 // decode

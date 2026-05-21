@@ -32,6 +32,10 @@ static void restart() {
 
   /* The zero register is always 0. */
   cpu.gpr[0] = 0;
+
+  /* mstatus.MPP=11 (M-mode prior priv) so mret stays in M-mode; required for
+   * DiffTest against Spike, which expects this canonical reset value. */
+  cpu.mstatus = 0x1800;
 }
 
 void init_isa() {

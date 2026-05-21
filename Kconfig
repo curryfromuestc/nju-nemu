@@ -152,6 +152,14 @@ config ITRACE_COND
   default "true"
 
 
+config WATCHPOINT
+  bool "Enable watchpoints in sdb"
+  default y
+  help
+    Enable expression-monitoring watchpoints inside the simple debugger.
+    Disabling this skips per-instruction watchpoint checks and speeds up
+    NEMU when watchpoints are not needed.
+
 config DIFFTEST
   depends on TARGET_NATIVE_ELF
   bool "Enable differential testing"
